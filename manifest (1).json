@@ -1,0 +1,70 @@
+{
+  "version": "1.1.0",
+  "modulos": {
+    "motores": {
+      "version": "1.0.0",
+      "js": [
+        "motores.js"
+      ],
+      "css": [],
+      "requiere": [],
+      "necesitaInternet": false,
+      "estado": "listo"
+    },
+    "nucleo": {
+      "version": "0.0.0",
+      "js": [
+        "nucleo.js"
+      ],
+      "css": [],
+      "requiere": [],
+      "necesitaInternet": false,
+      "estado": "pendiente"
+    },
+    "navegador": {
+      "version": "1.0.0",
+      "js": [
+        "navegador.js"
+      ],
+      "css": [],
+      "requiere": [],
+      "necesitaInternet": true,
+      "estado": "listo"
+    },
+    "videos": {
+      "version": "0.0.0",
+      "js": [
+        "videos.js"
+      ],
+      "css": [],
+      "requiere": [
+        "nucleo"
+      ],
+      "necesitaInternet": true,
+      "estado": "pendiente",
+      "segundoPlano": true
+    },
+    "imagenes": {
+      "version": "0.0.0",
+      "js": [
+        "imagenes.js"
+      ],
+      "css": [],
+      "requiere": [
+        "nucleo"
+      ],
+      "necesitaInternet": true,
+      "estado": "pendiente"
+    },
+    "diseno": {
+      "version": "0.0.0",
+      "js": [],
+      "css": [
+        "diseno.css"
+      ],
+      "requiere": [],
+      "necesitaInternet": false,
+      "estado": "pendiente"
+    }
+  }
+}
