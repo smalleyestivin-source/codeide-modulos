@@ -1,0 +1,33 @@
+{
+ "name": "codeide-engine",
+ "version": "0.4.4-dev",
+ "nota": "Cargar en la página: codeide-web-host.js. Para la jaula (Worker): base = codeide-mobile-api.js + codeide-node-shims.js; glue = codeide-web-worker.js.",
+ "base": [
+  "codeide-mobile-api.js",
+  "codeide-node-shims.js"
+ ],
+ "glue": "codeide-web-worker.js",
+ "pagina": "codeide-web-host.js",
+ "files": [
+  {
+   "name": "codeide-mobile-api.js",
+   "bytes": 168350,
+   "sha256": "a28d804ef318a07a87b4b8e0e6a81acd07be0e4c33a641e9cf05397f8eb45465"
+  },
+  {
+   "name": "codeide-node-shims.js",
+   "bytes": 47274,
+   "sha256": "8014d335b1c0635aeb313590a8f5223b63957d80612d67d8329c40dc153ef925"
+  },
+  {
+   "name": "codeide-web-worker.js",
+   "bytes": 5987,
+   "sha256": "70e5d1f289b3b2eac6cc6f8ecc5ac56478edf4912df503c00dce795fa03c963d"
+  },
+  {
+   "name": "codeide-web-host.js",
+   "bytes": 31632,
+   "sha256": "40c14e8ddaee4b2f7d5ab9201e4101c16b4999669af759267cb6c4958f24a23b"
+  }
+ ]
+}
