@@ -1,6 +1,6 @@
 /* ═ MODO PRUEBA DEL AUTOCOMPLETADO ═ Se carga en lugar del puente. Para quitarlo: borra su <script> del IDE. */
 (function(){
-var AC=window.__AC={errs:[],chk:{},listo:false};
+var AC=window.__AC={errs:[],chk:{},listo:false,last:null};
 AC.emit=function(){if(AC.ui)AC.ui();};
 AC.set=function(id,txt,st,det){AC.chk[id]={txt:txt,st:st,det:det||''};AC.emit();};
 AC.fail=function(que,donde,pistas){var k=que+'|'+donde,e=AC.errs.filter(function(x){return x.k===k;})[0];if(e){e.n++;e.t=new Date();}else AC.errs.push({k:k,que:que,donde:donde,pistas:pistas||[],t:new Date(),n:1});AC.emit();};
@@ -62,6 +62,36 @@ AC.sync=function(){try{
 setInterval(AC.sync,3000);
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',AC.boot);else AC.boot();
 })();
+/* ═ EN VIVO: qué recibe y qué devuelve el motor cada vez que escribes ═ */
+(function(){
+var AC=window.__AC;if(!AC)return;
+var tm=null;
+function lenguaje(){
+  try{ var f=(typeof getActive==='function')?getActive():null; return (f&&f.lang)||'JS'; }catch(e){ return 'JS'; }
+}
+function medir(){
+  var E=document.getElementById('ed'); if(!E) return;
+  var txt=E.value, pos=E.selectionStart, L=lenguaje();
+  var n=0, prim=[], err=null;
+  try{
+    if(window.AutoComp){
+      var r=AutoComp.suggestSync(txt,pos,L);
+      n=r.length; prim=r.slice(0,3).map(function(x){return x.w;});
+    } else err='AutoComp no existe en la página';
+  }catch(e){ err=e.message; }
+  var bar=document.getElementById('pred-bar'), casillas=0;
+  for(var i=0;i<21;i++){ var s=document.getElementById('pb'+i); if(s&&s.dataset&&s.dataset.word) casillas++; }
+  var fl=document.getElementById('autocomplete');
+  AC.last={t:new Date(), texto:txt.slice(Math.max(0,pos-30),pos), lang:L, n:n, prim:prim, err:err,
+    barShow:!!(bar&&bar.classList.contains('show')), casillas:casillas, flotante:!!(fl&&fl.classList.contains('on'))};
+  if(err) AC.fail('Falló la consulta al motor: '+err,'AutoComp.suggestSync',['Mira el texto y el lenguaje de la consulta en el panel.']);
+  AC.emit();
+}
+function programar(){ clearTimeout(tm); tm=setTimeout(medir,150); }
+document.addEventListener('input',programar,true);
+document.addEventListener('keyup',programar,true);
+document.addEventListener('click',programar,true);
+})();
 (function(){
 var AC=window.__AC;if(!AC)return;
 function el(t,s,x){var e=document.createElement(t);if(s)e.style.cssText=s;if(x!=null)e.textContent=x;return e;}
@@ -75,12 +105,22 @@ function mk(){
   AC.ui=function(){draw(fab,pan,sp);};AC.ui();
 }
 function draw(fab,pan,sp){
-  var n=AC.errs.length;
+  var n=AC.errs.length, L=AC.last;
   fab.style.background=n?'#dc2626':AC.listo?'#059669':'#b45309';
-  fab.textContent='🧪 AC '+(n?'✖'+n:AC.listo?'✔':'…');
+  fab.textContent='🧪 AC '+(n?'✖'+n:AC.listo?'✔':'…')+(L?' · '+L.n:'');
   sp.style.display=n?'block':'none';sp.textContent='⚠ '+n+' falla'+(n>1?'s':'')+' del autocompletado — toca para ver';
   pan.innerHTML='';
   pan.append(el('div','font-weight:700;margin-bottom:6px;','Modo de prueba del autocompletado'));
+  if(L){
+    var box=el('div','background:#17172a;border-radius:10px;padding:8px;margin:6px 0;');
+    box.append(el('div','font-weight:700;margin-bottom:4px;','Última consulta · '+L.t.toLocaleTimeString()));
+    box.append(el('div','font-size:12px;','Texto antes del cursor: «'+L.texto+'» · lenguaje: '+L.lang));
+    box.append(el('div','font-size:12px;','El motor devolvió: '+L.n+(L.prim.length?' → '+L.prim.join(', '):' (ninguna)')));
+    box.append(el('div','font-size:12px;','Barra visible: '+(L.barShow?'sí':'no')+' · casillas con palabra: '+L.casillas));
+    box.append(el('div','font-size:12px;','Ventana flotante abierta: '+(L.flotante?'sí':'no')));
+    if(L.err) box.append(el('div','font-size:12px;color:#ff9a97;','Error: '+L.err));
+    pan.append(box);
+  }
   Object.keys(AC.chk).forEach(function(k){var c=AC.chk[k],r=el('div','padding:4px 0;border-bottom:1px solid #222;');
     r.append(el('span','display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;background:'+(c.st==='ok'?'#34d399':c.st==='bad'?'#ef4444':'#fbbf24')),el('span','',c.txt));
     if(c.det)r.append(el('div','color:#8a92b8;font-size:11px;margin-left:18px;word-break:break-all;',c.det));pan.append(r);});
@@ -96,7 +136,7 @@ if(document.body)mk();else document.addEventListener('DOMContentLoaded',mk);
 (function(){
 var AC=window.__AC;if(!AC)return;
 AC.copy=function(){
-  var t='Informe del autocompletado\n'+new Date().toISOString()+'\n'+navigator.userAgent+'\n\n'+Object.keys(AC.chk).map(function(k){var c=AC.chk[k];return c.st.toUpperCase()+' · '+c.txt+' · '+c.det;}).join('\n')+'\n\nFALLAS:\n'+(AC.errs.length?AC.errs.map(function(e){return '- '+e.que+' ['+e.donde+'] x'+e.n+'\n  '+e.pistas.join('\n  ');}).join('\n'):'ninguna');
+  var t='Informe del autocompletado\n'+new Date().toISOString()+'\n'+navigator.userAgent+'\n\n'+Object.keys(AC.chk).map(function(k){var c=AC.chk[k];return c.st.toUpperCase()+' · '+c.txt+' · '+c.det;}).join('\n')+'\n\nÚLTIMA CONSULTA:\n'+(AC.last?('texto: «'+AC.last.texto+'» · lenguaje: '+AC.last.lang+' · devolvió: '+AC.last.n+' · barra visible: '+AC.last.barShow+' · casillas: '+AC.last.casillas+' · flotante: '+AC.last.flotante):'ninguna')+'\n\nFALLAS:\n'+(AC.errs.length?AC.errs.map(function(e){return '- '+e.que+' ['+e.donde+'] x'+e.n+'\n  '+e.pistas.join('\n  ');}).join('\n'):'ninguna');
   (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){AC.set('copia','Informe copiado','ok','');},function(){prompt('Copia este informe:',t);});
 };
 AC.ask=function(viejo){
