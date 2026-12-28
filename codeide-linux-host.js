@@ -151,6 +151,7 @@ function createLinuxHost(opts = {}) {
     async fire({ name, payload }) { runtime()._eventEmitter(String(name)).fire(payload); return true; },
     async authChanged({ provider }) { runtime().fireAuthSessionsChanged(String(provider)); return true; },
     async list() { const r = runtime(); return { extensions: [...r.extensions.keys()], commands: [...r.commandHandlers.keys()], providers: r.providers.size, node: process.versions.node, pid: process.pid }; },
+    async provide(req) { return require('./codeide-editor-model.js').provide(runtime(), req); },
     async ping() { return 'pong'; },
     async shutdown() { try { if (rt) for (const id of [...rt.extensions.keys()]) { try { await rt.deactivate(id); } catch (_) {} } } finally { setTimeout(() => (opts.onShutdown || (() => process.exit(0)))(), 20); } return true; },
   };

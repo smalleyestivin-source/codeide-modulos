@@ -1,7 +1,7 @@
 'use strict';
 // Corre todas las pruebas y muestra un resumen. Uso: node correr-todo.js   (sale con código 1 si algo falla)
 const { spawnSync } = require('child_process');
-const suites = ['test-aislamiento', 'test-permissions', 'test-hash-fallback', 'test-compat-scan', 'test-node-shims', 'test-api-gaps', 'test-linux-host', 'test-plugin-core', 'test-power', 'test-lsp', 'test-device', 'test-api-completa', 'test-fuzz', 'test-web-core', 'test-web-host', 'ejemplo-integracion'];
+const suites = ['test-aislamiento', 'test-permissions', 'test-hash-fallback', 'test-compat-scan', 'test-node-shims', 'test-api-gaps', 'test-linux-host', 'test-plugin-core', 'test-editor-model', 'test-power', 'test-lsp', 'test-device', 'test-api-completa', 'test-fuzz', 'test-web-core', 'test-web-host', 'ejemplo-integracion'];
 let fallo = false;
 const base = (() => { const a = require('./codeide-mobile-api.js'); const s = a.runSelfTests(); return a.runAsyncSelfTests().then((r) => { const t = s.passed + r.passed, f = s.failed + r.failed; console.log(`${'base (pruebas propias)'.padEnd(26)} ${f ? '✖' : '✔'} ${t}/${t + f}`); if (f) fallo = true; }); })();
 base.then(() => {

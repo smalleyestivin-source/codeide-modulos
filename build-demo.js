@@ -26,7 +26,7 @@ exports.activate=function(ctx){ctx.subscriptions.push(v.commands.registerCommand
 const vsix = zip(folder(path.join(__dirname, 'ejemplo-plugin-companero'), 'extension/')); fs.writeFileSync('companero-0.1.0.vsix', vsix);
 const b64 = (b) => Buffer.from(b).toString('base64'); const src = (f) => fs.readFileSync(path.join(__dirname, f));
 const tpl = fs.readFileSync(path.join(__dirname, 'demo-companero.template.html'), 'utf8');
-const data = { 'b-base': src('codeide-mobile-api.js') + '\n;\n' + src('codeide-node-shims.js'), 'b-glue': src('codeide-web-worker.js'), 'b-host': src('codeide-web-host.js'), 'b-dev': src('codeide-device-adapter.js'), 'b-vsix': vsix, 'b-probe': zip(probe) };
+const data = { 'b-base': src('codeide-mobile-api.js') + '\n;\n' + src('codeide-node-shims.js') + '\n;\n' + src('codeide-editor-model.js'), 'b-glue': src('codeide-web-worker.js'), 'b-host': src('codeide-web-host.js'), 'b-dev': src('codeide-device-adapter.js'), 'b-vsix': vsix, 'b-probe': zip(probe) };
 let blocks = ''; for (const [id, buf] of Object.entries(data)) blocks += `<script type="text/plain" id="${id}">${b64(buf)}</script>\n`;
 fs.writeFileSync('demo-companero.html', tpl.replace('<!--DATOS-->', blocks));
 console.log('vsix', vsix.length, 'bytes; demo', fs.statSync('demo-companero.html').size, 'bytes');

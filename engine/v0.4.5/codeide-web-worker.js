@@ -57,6 +57,7 @@
     async webviewEvent({ panel, event, payload }) { return rt.handleWebviewEvent(String(panel), String(event), payload); },
     async fire({ name, payload }) { rt._eventEmitter(String(name)).fire(payload); return true; },
     async authChanged({ provider }) { rt.fireAuthSessionsChanged(String(provider)); return true; },
+    async provide(req) { return CodeIDEEditorModel.provide(rt, req); }, // formatear, hover, autocompletar… (codeide-editor-model.js)
     async ping() { return 'pong'; }
   };
   onMessage(async (m) => {

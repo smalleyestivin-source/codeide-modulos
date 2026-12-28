@@ -1,10 +1,11 @@
 {
  "name": "codeide-engine",
  "version": "0.4.5",
- "nota": "pagina: codeide-web-host.js + codeide-plugin-core.js + codeide-engine-facts.js. Jaula (Worker): base = codeide-mobile-api.js + codeide-node-shims.js; glue = codeide-web-worker.js.",
+ "nota": "Pagina: codeide-web-host.js + codeide-plugin-core.js + codeide-engine-facts.js. Jaula (Worker): base = codeide-mobile-api.js + codeide-node-shims.js + codeide-editor-model.js (en ese orden); glue = codeide-web-worker.js.",
  "base": [
   "codeide-mobile-api.js",
-  "codeide-node-shims.js"
+  "codeide-node-shims.js",
+  "codeide-editor-model.js"
  ],
  "glue": "codeide-web-worker.js",
  "pagina": [
@@ -15,8 +16,8 @@
  "files": [
   {
    "name": "codeide-mobile-api.js",
-   "bytes": 169934,
-   "sha256": "45814fe8977c34b1fadefd670494e4e42670409bf8db7efefa075bf3189b0c49"
+   "bytes": 177250,
+   "sha256": "fd93e24572848ca9ed230deea798ab487e1a28c7e3e416d2ec957e56d773e044"
   },
   {
    "name": "codeide-node-shims.js",
@@ -24,9 +25,14 @@
    "sha256": "8014d335b1c0635aeb313590a8f5223b63957d80612d67d8329c40dc153ef925"
   },
   {
+   "name": "codeide-editor-model.js",
+   "bytes": 11823,
+   "sha256": "2150682c910622dd635ef40fa49b6fef328839bb5894eaeecfe4b7f20f7e5feb"
+  },
+  {
    "name": "codeide-web-worker.js",
-   "bytes": 5987,
-   "sha256": "70e5d1f289b3b2eac6cc6f8ecc5ac56478edf4912df503c00dce795fa03c963d"
+   "bytes": 6123,
+   "sha256": "866636667a5f59f6cca4380eca948fa28509d942ca0a172e7c2977459673014f"
   },
   {
    "name": "codeide-web-host.js",
@@ -41,7 +47,7 @@
   {
    "name": "codeide-engine-facts.js",
    "bytes": 10036,
-   "sha256": "ed9baa72742af6c00d1943a47af4cf9fc527affda52c76f9fcf30094c7c2106a"
+   "sha256": "fe0a2d092d7adfd03ccbfb0b27d2e00ab77f080fd73c098e13c266842749518a"
   }
  ]
 }

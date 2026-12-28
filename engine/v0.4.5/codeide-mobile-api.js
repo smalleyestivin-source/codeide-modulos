@@ -96,6 +96,15 @@
     return Array.from(H, (x) => x.toString(16).padStart(8, '0')).join('');
   }
 
+  // Ajustes del propio VS Code que muchas extensiones leen con getConfiguration('editor'|'files'|…). Valores de fábrica de VS Code.
+  const BASE_CONFIG_DEFAULTS = [
+    ['editor.tabSize', 4], ['editor.insertSpaces', true], ['editor.detectIndentation', true], ['editor.formatOnSave', false], ['editor.formatOnPaste', false], ['editor.formatOnType', false],
+    ['editor.defaultFormatter', null], ['editor.wordWrap', 'off'], ['editor.fontSize', 14], ['editor.rulers', []], ['editor.codeActionsOnSave', {}],
+    ['files.eol', 'auto'], ['files.encoding', 'utf8'], ['files.autoSave', 'off'], ['files.exclude', {}], ['files.associations', {}], ['files.trimTrailingWhitespace', false], ['files.insertFinalNewline', false],
+    ['search.exclude', {}], ['http.proxy', ''], ['http.proxyStrictSSL', true], ['telemetry.telemetryLevel', 'off'], ['window.zoomLevel', 0], ['workbench.colorTheme', 'Default Dark Modern'],
+    ['security.workspace.trust.enabled', true], ['extensions.autoUpdate', false], ['terminal.integrated.defaultProfile.linux', null]
+  ];
+
   class CodeIDEError extends Error {
     constructor(message, code = 'CODEIDE_ERROR', details) {
       super(message); this.name = 'CodeIDEError'; this.code = code; this.details = details;
@@ -497,8 +506,8 @@
     _emitter(name) { if (!this._emitters.has(name)) this._emitters.set(name, new Emitter()); return this._emitters.get(name); }
     _snapshot() { return { id: this.id, kind: this.kind, ...clone(this._state), mobilePresentation: this.kind === 'quickPick' ? 'searchable-multi-select-sheet' : 'touch-input-sheet' }; }
     _sync() { if (this.visible) Promise.resolve(this.runtime._hostCall('ui', 'updateQuickInput', this._snapshot())).catch(noop); }
-    show() { this.visible = true; return this.runtime._hostCall('ui', 'showQuickInput', this._snapshot()); }
-    hide() { this.visible = false; return this.runtime._hostCall('ui', 'hideQuickInput', { id: this.id }); }
+    show() { this.visible = true; this.runtime._hostCall('ui', 'showQuickInput', this._snapshot()).catch(noop); }
+    hide() { this.visible = false; this.runtime._hostCall('ui', 'hideQuickInput', { id: this.id }).catch(noop); }
     dispose() { this.visible = false; this.runtime.quickInputs.delete(this.id); for (const e of this._emitters.values()) e.dispose(); return this.runtime._hostCall('ui', 'disposeQuickInput', { id: this.id }); }
     _receive(event, payload) {
       const map = { accept: 'didAccept', hide: 'didHide', changeValue: 'didChangeValue', changeActive: 'didChangeActive', changeSelection: 'didChangeSelection', triggerButton: 'didTriggerButton', triggerItemButton: 'didTriggerItemButton' };
@@ -732,7 +741,7 @@
         async openTextDocument(uriOrOptions, language) { return runtime._hostCall('workspace', 'openTextDocument', { uri: uriOrOptions instanceof Uri ? uriOrOptions.toJSON() : uriOrOptions, language }); },
         async saveAll(includeUntitled = false) { return runtime._hostCall('workspace', 'saveAll', { includeUntitled }); },
         async applyEdit(edit) { return runtime._hostCall('workspace', 'applyEdit', edit.toJSON ? edit.toJSON() : edit); },
-        createFileSystemWatcher(glob, ignoreCreate, ignoreChange, ignoreDelete) { return runtime._hostCall('workspace', 'createFileSystemWatcher', { glob, ignoreCreate, ignoreChange, ignoreDelete }); },
+        createFileSystemWatcher(glob, ignoreCreate, ignoreChange, ignoreDelete) { return runtime._createFileSystemWatcher(glob, !!ignoreCreate, !!ignoreChange, !!ignoreDelete); },
         registerTextDocumentContentProvider(scheme, provider) { return register('textDocumentContentProvider', scheme, provider); },
         registerFileSystemProvider(scheme, provider, options) { return register('fileSystemProvider', scheme, provider, options); },
         registerTimelineProvider(scheme, provider) { return register('timelineProvider', scheme, provider); },
@@ -778,7 +787,7 @@
         registerTerminalLinkProvider(provider) { return register('terminalLinkProvider', 'terminal-link', provider); },
         registerTerminalProfileProvider(id, provider) { return register('terminalProfileProvider', id, provider); },
         createTextEditorDecorationType(options) { return runtime._createDecorationType(options); },
-        setStatusBarMessage(text, timeout) { return runtime._hostCall('ui', 'setStatusBarMessage', { text, timeout }); },
+        setStatusBarMessage(text, timeout) { runtime._hostCall('ui', 'setStatusBarMessage', { text, timeout }).catch(noop); return new Disposable(() => { runtime._hostCall('ui', 'setStatusBarMessage', { text: '', timeout: 0 }).catch(noop); }); },
         onDidChangeActiveTextEditor: runtime._eventEmitter('window.onDidChangeActiveTextEditor').event,
         onDidChangeVisibleTextEditors: runtime._eventEmitter('window.onDidChangeVisibleTextEditors').event,
         onDidChangeTextEditorSelection: runtime._eventEmitter('window.onDidChangeTextEditorSelection').event,
@@ -906,17 +915,61 @@
       return api;
     }
 
+    /** FileSystemWatcher SÍNCRONO (VS Code lo define así). El anfitrión avisa de cambios con runtime.deliverFileEvent('create'|'change'|'delete', uri). */
+    _createFileSystemWatcher(glob, ignoreCreate, ignoreChange, ignoreDelete) {
+      const watchers = this._watchers || (this._watchers = new Set()); const runtime = this;
+      const pattern = typeof glob === 'string' ? glob : glob && (glob.pattern || glob.glob) || '**/*'; const base = glob && typeof glob === 'object' ? String((glob.baseUri && (glob.baseUri.path || glob.baseUri.fsPath)) || glob.base || '') : '';
+      const toRe = (g) => { let re = ''; for (let i = 0; i < g.length; i++) { const c = g[i]; if (c === '*') { if (g[i + 1] === '*') { i++; if (g[i + 1] === '/') { i++; re += '(?:.*/)?'; } else re += '.*'; } else re += '[^/]*'; } else if (c === '?') re += '[^/]'; else if (c === '{') { const j = g.indexOf('}', i); if (j > i) { re += '(?:' + g.slice(i + 1, j).split(',').map((x) => x.replace(/[.+^$()|[\]\\]/g, '\\$&')).join('|') + ')'; i = j; } else re += '\\{'; } else re += c.replace(/[.+^$()|[\]\\}]/g, '\\$&'); } return new RegExp('^' + re + '$'); };
+      const re = toRe(pattern); const created = new Emitter(), changed = new Emitter(), deleted = new Emitter();
+      const w = { ignoreCreateEvents: ignoreCreate, ignoreChangeEvents: ignoreChange, ignoreDeleteEvents: ignoreDelete, onDidCreate: created.event, onDidChange: changed.event, onDidDelete: deleted.event,
+        dispose() { watchers.delete(entry); try { Promise.resolve(runtime._hostCall('workspace', 'disposeFileSystemWatcher', { glob: pattern })).catch(noop); } catch (_) {} } };
+      const entry = { match(path) { const rel = base && path.startsWith(base) ? path.slice(base.length).replace(/^\//, '') : path.replace(/^\//, ''); return re.test(rel) || re.test(path); }, fire(kind, uri) { const ev = kind === 'create' ? (!w.ignoreCreateEvents && created) : kind === 'delete' ? (!w.ignoreDeleteEvents && deleted) : (!w.ignoreChangeEvents && changed); if (ev) ev.fire(uri); } };
+      watchers.add(entry);
+      Promise.resolve(this._hostCall('workspace', 'createFileSystemWatcher', { glob: pattern, base, ignoreCreate, ignoreChange, ignoreDelete })).catch(noop);
+      return w;
+    }
+    /** Para el anfitrión: avisa a los vigilantes cuyo patrón encaja con la ruta. kind: 'create' | 'change' | 'delete'. */
+    deliverFileEvent(kind, uri) { const u = typeof uri === 'string' ? this.api.Uri.parse(uri) : uri; const path = u.path || u.fsPath || ''; for (const w of [...(this._watchers || [])]) if (w.match(path)) w.fire(kind, u); }
+    /** Valores por defecto de ajustes: los de VS Code que las extensiones suelen leer, más los de `contributes.configuration` de cada paquete instalado. */
+    _registerConfigurationDefaults(manifest) {
+      const defaults = this._configDefaults || (this._configDefaults = new Map(BASE_CONFIG_DEFAULTS));
+      const typeDefault = (t) => { t = Array.isArray(t) ? t[0] : t; return t === 'string' ? '' : t === 'boolean' ? false : t === 'number' || t === 'integer' ? 0 : t === 'array' ? [] : t === 'object' ? {} : t === 'null' ? null : undefined; };
+      const c = (manifest && manifest.contributes) || {};
+      for (const conf of [].concat(c.configuration || [])) {
+        const props = conf && conf.properties; if (!props || typeof props !== 'object') continue;
+        for (const [key, def] of Object.entries(props)) { if (!def || typeof def !== 'object') continue; const v = Object.prototype.hasOwnProperty.call(def, 'default') ? def.default : typeDefault(def.type); if (v !== undefined) defaults.set(key, v); }
+      }
+      const cd = c.configurationDefaults; if (cd && typeof cd === 'object') for (const [key, v] of Object.entries(cd)) { if (!key.startsWith('[')) defaults.set(key, v); }
+    }
     _configuration(section, scope) {
-      const runtime = this;
-      const snapshot = this._configurationCache || {};
+      const runtime = this; const cache = this._configurationCache || (this._configurationCache = {}); const defaults = this._configDefaults || (this._configDefaults = new Map(BASE_CONFIG_DEFAULTS));
       const prefix = section ? `${section}.` : '';
-      return {
-        get(key, defaultValue) { const full = `${prefix}${key}`; return Object.prototype.hasOwnProperty.call(snapshot, full) ? snapshot[full] : defaultValue; },
-        has(key) { return Object.prototype.hasOwnProperty.call(snapshot, `${prefix}${key}`); },
-        inspect(key) { const full = `${prefix}${key}`; return { key: full, defaultValue: undefined, globalValue: snapshot[full], workspaceValue: undefined, workspaceFolderValue: undefined, defaultLanguageValue: undefined, globalLanguageValue: undefined, workspaceLanguageValue: undefined, workspaceFolderLanguageValue: undefined }; },
-        update(key, value, target) { return runtime._hostCall('workspace', 'updateConfiguration', { section, key, value, target, scope }); },
-        get [Symbol.toStringTag]() { return 'WorkspaceConfiguration'; }
+      const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+      const children = (full) => { // «editor» → { tabSize: 4, insertSpaces: true … } armado con las claves que empiezan por «editor.»
+        const out = {}; let any = false; const p = full + '.';
+        for (const [k, v] of defaults) if (k.startsWith(p)) { any = true; out[k.slice(p.length)] = v; }
+        for (const k of Object.keys(cache)) if (k.startsWith(p)) { any = true; out[k.slice(p.length)] = cache[k]; }
+        return any ? out : undefined;
       };
+      const read = (full) => own(cache, full) ? cache[full] : defaults.has(full) ? defaults.get(full) : children(full);
+      // VS Code entrega un objeto con los ajustes como PROPIEDADES (const { enable } = getConfiguration('prettier')) además de get/has/inspect/update.
+      const tree = {}; const put = (rest, v) => { const parts = rest.split('.'); let o = tree; for (let i = 0; i < parts.length - 1; i++) { if (typeof o[parts[i]] !== 'object' || o[parts[i]] === null) o[parts[i]] = {}; o = o[parts[i]]; } o[parts[parts.length - 1]] = v; };
+      for (const [k, v] of defaults) if (k.startsWith(prefix) && k.length > prefix.length) put(k.slice(prefix.length), v);
+      for (const k of Object.keys(cache)) if (k.startsWith(prefix) && k.length > prefix.length) put(k.slice(prefix.length), cache[k]);
+      const methods = {
+        get(key, defaultValue) { const v = read(`${prefix}${key}`); return v === undefined ? defaultValue : v; },
+        has(key) { const full = `${prefix}${key}`; return own(cache, full) || defaults.has(full) || children(full) !== undefined; },
+        inspect(key) { const full = `${prefix}${key}`; return { key: full, defaultValue: defaults.get(full), globalValue: cache[full], workspaceValue: undefined, workspaceFolderValue: undefined, defaultLanguageValue: undefined, globalLanguageValue: undefined, workspaceLanguageValue: undefined, workspaceFolderLanguageValue: undefined }; },
+        async update(key, value, target) {
+          const full = `${prefix}${key}`; if (value === undefined) delete cache[full]; else cache[full] = value;
+          runtime._eventEmitter('workspace.onDidChangeConfiguration').fire({ affectsConfiguration: (s) => full === s || full.startsWith(s + '.') || s.startsWith(full + '.') });
+          try { await runtime._hostCall('workspace', 'updateConfiguration', { section, key, value, target, scope }); } catch (e) { if (!(e && e.code === 'CAPABILITY_UNAVAILABLE')) throw e; } // sin anfitrión, el valor queda en memoria
+        },
+      };
+      const view = {}; for (const k of Object.keys(tree)) view[k] = tree[k];
+      for (const name of Object.keys(methods)) Object.defineProperty(view, name, { value: methods[name], enumerable: false, writable: true, configurable: true });
+      Object.defineProperty(view, Symbol.toStringTag, { value: 'WorkspaceConfiguration' });
+      return view;
     }
 
     _createStatusBarItem(alignment, priority) {
@@ -932,7 +985,7 @@
         get backgroundColor() { return state.backgroundColor; }, set backgroundColor(v) { state.backgroundColor = v; if (visible) publish('update').catch(noop); },
         get command() { return state.command; }, set command(v) { state.command = v; if (visible) publish('update').catch(noop); },
         get accessibilityInformation() { return state.accessibilityInformation; }, set accessibilityInformation(v) { state.accessibilityInformation = v; if (visible) publish('update').catch(noop); },
-        show() { visible = true; return publish('show'); }, hide() { visible = false; return publish('hide'); }, dispose() { visible = false; return publish('dispose'); }
+        show() { visible = true; publish('show').catch(noop); }, hide() { visible = false; publish('hide').catch(noop); }, dispose() { visible = false; publish('dispose').catch(noop); }
       };
       return item;
     }
@@ -970,14 +1023,14 @@
         set html(value) { html = String(value || ''); Promise.resolve(runtime._hostCall('ui', 'webviewSetHtml', { id, html })).catch(noop); },
         options: { ...options }, cspSource: 'codeide-webview:',
         asWebviewUri(uri) { return Uri.parse(uri).with({ scheme: 'codeide-webview' }); },
-        postMessage(message) { return runtime._hostCall('ui', 'webviewPostMessage', { id, message }); },
+        postMessage(message) { return runtime._hostCall('ui', 'webviewPostMessage', { id, message }).then((v) => v !== false, (e) => { if (e && e.code === 'CAPABILITY_UNAVAILABLE') return false; throw e; }); },
         onDidReceiveMessage: messageEmitter.event,
         _receive: (m) => messageEmitter.fire(m)
       };
       const panel = { viewType, title, webview, options, viewColumn: showOptions && showOptions.viewColumn || enums.ViewColumn.Active, active: true, visible: true,
-        reveal(viewColumn, preserveFocus) { this.viewColumn = viewColumn || this.viewColumn; return runtime._hostCall('ui', 'webviewReveal', { id, viewColumn: this.viewColumn, preserveFocus }); },
+        reveal(viewColumn, preserveFocus) { this.viewColumn = viewColumn || this.viewColumn; runtime._hostCall('ui', 'webviewReveal', { id, viewColumn: this.viewColumn, preserveFocus }).catch(noop); },
         onDidDispose: disposeEmitter.event,
-        dispose() { this.visible = false; disposeEmitter.fire(undefined); disposeEmitter.dispose(); return runtime._hostCall('ui', 'webviewDispose', { id }); },
+        dispose() { this.visible = false; disposeEmitter.fire(undefined); disposeEmitter.dispose(); runtime._hostCall('ui', 'webviewDispose', { id }).catch(noop); },
         onDidChangeViewState: new Emitter().event
       };
       Promise.resolve(this._hostCall('ui', 'createWebviewPanel', { id, viewType, title, showOptions, options, mobilePresentation: 'adaptive-webview-surface' })).catch(noop);
@@ -1091,6 +1144,7 @@
       if (kind === 'unavailable') extension.status = 'requires-runtime';
       extension.extensionKind = asArray(manifest.extensionKind || (hasBrowser && !hasMain ? ['ui'] : ['workspace']));
       extension.capabilities = this._analyzeExtension(manifest, extension.entrypoint);
+      this._registerConfigurationDefaults(manifest);
       this.extensions.set(id, extension); this.api.extensions.all = [...this.extensions.values()];
       const mobileContributions = this.layoutTranslator.translateContributions(manifest.contributes || {}, options.device || this.options.device || {});
       extension.mobileContributions = mobileContributions;

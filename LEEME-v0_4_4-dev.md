@@ -73,3 +73,21 @@ Cambios en `codeide-mobile-api.js` (descubiertos al ejecutar de verdad Prettier,
 
 Resultado de activar de verdad (jaula, con el instalador eligiendo la entrada): Prettier, One Dark Pro y Python ACTIVAN. Java: «no» en el dispositivo (necesita servidor).
 Activar no es lo mismo que funcionar: falta conectar el motor con el editor (formatear, diagnósticos…).
+
+## Tercera tanda — Prettier REAL formatea (`codeide-editor-model.js`)
+- `codeide-editor-model.js`: construye un TextDocument completo (getText, positionAt, lineAt…) desde {uri, languageId, text}, busca los proveedores
+  registrados que encajan (selectores con idioma, scheme y glob), los llama y devuelve JSON simple. Tipos: formatDocument, formatRange, hover,
+  completion, definition, documentSymbols. `applyEdits(texto, ediciones)` aplica el resultado. El Worker y el host Linux tienen el método `provide`.
+- Cargar en la jaula en este orden: codeide-mobile-api.js → codeide-node-shims.js → codeide-editor-model.js → codeide-web-worker.js
+  (`build-demo.js` ya lo hace). Desde la página: `host.call('provide', { type:'formatDocument', uri, languageId, text, options })`.
+- Probado con Prettier 12.4.0 real (entrada web): formatea JavaScript, TypeScript, JSON, CSS y HTML.
+
+Arreglos del motor descubiertos en el camino (todos con prueba):
+- `workspace.getConfiguration`: ahora usa los valores por defecto de `contributes.configuration` (y de tipo si no hay `default`), los ajustes base de VS Code
+  y `configurationDefaults`; los ajustes también son PROPIEDADES del objeto (`const { enable } = getConfiguration('prettier')`), con anidados, has/inspect/update.
+  Antes Prettier se apagaba solo («Extension is disabled»).
+- `workspace.createFileSystemWatcher` es SÍNCRONO (antes devolvía una promesa y la extensión se caía). El anfitrión avisa con `runtime.deliverFileEvent(kind, uri)`.
+- Métodos que en VS Code son `void` (StatusBarItem.show/hide/dispose, QuickInput.show/hide, WebviewPanel.reveal/dispose) ya no devuelven promesas que, al rechazarse,
+  tumbaban el proceso; `setStatusBarMessage` devuelve un Disposable.
+
+Pendiente: conectar `provide` con el editor real (textarea) y los botones del IDE; no se probó en tablet ni en Alpine/PRoot.
