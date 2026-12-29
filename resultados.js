@@ -51,11 +51,11 @@
         catch (e) { return { host: '', ruta: '' }; }
     }
     function clave(u) { var p = partes(u); return p.host + p.ruta; }
+    var CQ = {};
     function consulta(id) {
-        var v = '';
-        try { if (id === 'dr2-web') v = window.dsQueryActual2 || (document.getElementById('devsearch-input2') || {}).value; } catch (e) { /* nada */ }
-        if (!v) { var i = document.getElementById('devsearch-input2') || document.getElementById('dsh-search-input'); v = i ? i.value : ''; }
-        return String(v || '').trim();
+        if (CQ[id]) return CQ[id];
+        var i = document.getElementById(id === 'dr2-web' ? 'devsearch-input2' : 'dsh-search-input') || document.getElementById('devsearch-input2');
+        return String((i && i.value) || '').trim();
     }
 
     // ── Reconstruye un resultado con la estructura del diseño (mismo elemento: los clics de la app siguen valiendo) ──
@@ -214,8 +214,11 @@
         var caja = document.getElementById(id);
         if (!caja || caja.__rvObs) return !!caja;
         var t = 0;
-        caja.__rvObs = new MutationObserver(function () { clearTimeout(t); t = setTimeout(function () { procesar(caja); }, 250); });
-        caja.__rvObs.observe(caja, { childList: true });
+        caja.__rvObs = new MutationObserver(function (m) {
+            if (m.every(function (x) { var n = x.target; return n.nodeType === 1 && (n.closest('.rv') || n.closest('[data-rv-ins]')); })) return;
+            clearTimeout(t); t = setTimeout(function () { procesar(caja); }, 250);
+        });
+        caja.__rvObs.observe(caja, { childList: true, subtree: true });
         procesar(caja);
         return true;
     }
@@ -223,6 +226,20 @@
         var todos = IDS.map(vigilar).filter(Boolean).length;
         if (todos === IDS.length || ++n > 240) clearInterval(w);
     }, 500);
+
+    function envolver() {
+        if (typeof window.dsBuscarWeb !== 'function' || window.dsBuscarWeb.__rv) return typeof window.dsBuscarWeb === 'function';
+        var orig = window.dsBuscarWeb;
+        window.dsBuscarWeb = function (query, id) {
+            try { CQ[id] = String(query || '').trim(); var c = document.getElementById(id); if (c) c.__rvSig = ''; } catch (e) { /* nada */ }
+            var r = orig.apply(this, arguments);
+            Promise.resolve(r).then(function () { var c = document.getElementById(id); if (c) setTimeout(function () { procesar(c); }, 300); }).catch(function () { /* nada */ });
+            return r;
+        };
+        window.dsBuscarWeb.__rv = true; return true;
+    }
+    var w2 = setInterval(function () { if (envolver()) clearInterval(w2); }, 400);
+    setTimeout(function () { clearInterval(w2); }, 120000);
 
     window.CideResultados = { procesar: procesar };
 })();
