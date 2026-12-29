@@ -13,8 +13,8 @@
 
     // ── Estilos ──
     var css = '' +
-        '.rv-lista .ds-res-item.rv{display:block;padding:14px 2px 15px;margin:0;background:none;border:0;border-bottom:1px solid rgba(255,255,255,.07);border-radius:0;cursor:pointer;-webkit-tap-highlight-color:transparent}' +
-        '.rv-lista .ds-res-item.rv:active{background:rgba(255,255,255,.04)}' +
+        '.ds-res-item.rv{display:block;padding:14px 2px 15px;margin:0;background:none;border:0;border-bottom:1px solid rgba(255,255,255,.07);border-radius:0;cursor:pointer;-webkit-tap-highlight-color:transparent}' +
+        '.ds-res-item.rv:active{background:rgba(255,255,255,.04)}' +
         '.rv-top{display:flex;align-items:center;gap:8px;min-width:0;margin-bottom:5px}' +
         '.rv-fav{width:18px;height:18px;border-radius:5px;flex:none;background:rgba(255,255,255,.08)}' +
         '.rv-host{font:600 12.5px/1.2 system-ui,sans-serif;color:#aeb8dc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}' +
@@ -39,7 +39,7 @@
         '.rv-chips{display:flex;flex-wrap:wrap;gap:8px}' +
         '.rv-chip{border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#d7def7;border-radius:999px;padding:8px 14px;font:13px/1 system-ui,sans-serif;cursor:pointer}' +
         '.rv-chip:active{background:rgba(255,255,255,.12)}' +
-        '@media (prefers-reduced-motion:no-preference){.rv-lista .ds-res-item.rv{animation:rvIn .25s ease both}@keyframes rvIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}}';
+        '@media (prefers-reduced-motion:no-preference){.ds-res-item.rv{animation:rvIn .25s ease both}@keyframes rvIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}}';
     var st = document.createElement('style'); st.id = 'cide-resultados-css'; st.textContent = css;
     (document.head || document.documentElement).appendChild(st);
 
@@ -240,6 +240,11 @@
     }
     var w2 = setInterval(function () { if (envolver()) clearInterval(w2); }, 400);
     setTimeout(function () { clearInterval(w2); }, 120000);
+
+    // Red de seguridad: cualquier resultado que la app pinte fuera de los contenedores vigilados también recibe el diseño nuevo
+    setInterval(function () {
+        Array.prototype.forEach.call(document.querySelectorAll('.ds-res-item:not(.rv)'), function (it) { if (!it.closest('[data-rv-ins]')) pintar(it); });
+    }, 1200);
 
     window.CideResultados = { procesar: procesar };
 })();
