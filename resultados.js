@@ -21,6 +21,8 @@
         '.rv-path{font:12px/1.2 system-ui,sans-serif;color:#6f7aa3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}' +
         '.rv-title{font:600 17px/1.3 system-ui,sans-serif;color:#8ab4ff;margin:0 0 4px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}' +
         '.rv-desc{font:13.5px/1.45 system-ui,sans-serif;color:#b9c1e0;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}' +
+        '.cide-sitio [data-drtab2="imagenes"],.cide-sitio [data-drtab2="videos"],.cide-sitio [data-drtab="imagenes"],.cide-sitio [data-drtab="videos"]{display:none!important}' +
+        '.rv-volver{border:0;background:rgba(138,180,255,.14);color:#cfe0ff;border-radius:999px;padding:7px 13px;margin:0 8px 0 0;font:600 12.5px/1 system-ui,sans-serif;cursor:pointer;white-space:nowrap}' +
         '.rv-open{margin-left:auto;flex:none;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#cfd8ff;border-radius:999px;padding:5px 11px;font:600 11.5px/1 system-ui,sans-serif;cursor:pointer}' +
         '.rv-open:active{background:rgba(255,255,255,.16)}' +
         '.rv-imgs,.rv-vids{padding:14px 0 14px;border-bottom:1px solid rgba(255,255,255,.07)}' +
@@ -298,6 +300,24 @@
     setInterval(function () {
         Array.prototype.forEach.call(document.querySelectorAll('.ds-res-item:not(.rv)'), function (it) { if (!it.closest('[data-rv-ins]')) pintar(it); });
     }, 1200);
+
+    // ── Mientras hay un sitio abierto: solo la pestaña Web y un botón para volver a los resultados sin salir de la app ──
+    function sitioAbierto() {
+        var f = document.getElementById('devhub-bw-frame');
+        return !!(f && f.offsetParent && f.getBoundingClientRect().height > 80 && (f.getAttribute('src') || '').length > 0);
+    }
+    setInterval(function () {
+        var abierto = sitioAbierto();
+        document.documentElement.classList.toggle('cide-sitio', abierto);
+        Array.prototype.forEach.call(document.querySelectorAll('.ds-restabs'), function (fila) {
+            var b = fila.querySelector('.rv-volver');
+            if (abierto && !b) {
+                b = el('button', 'rv-volver', '← Resultados'); b.type = 'button';
+                b.onclick = function () { var c = document.getElementById('devhub-bw-close'); if (c) c.click(); };
+                fila.insertBefore(b, fila.firstChild);
+            } else if (!abierto && b) b.remove();
+        });
+    }, 600);
 
     window.CideResultados = { procesar: procesar };
 })();
