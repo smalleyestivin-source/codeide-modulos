@@ -23,6 +23,12 @@
         '.rv-desc{font:13.5px/1.45 system-ui,sans-serif;color:#b9c1e0;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}' +
         '.cide-sitio [data-drtab2="imagenes"],.cide-sitio [data-drtab2="videos"],.cide-sitio [data-drtab="imagenes"],.cide-sitio [data-drtab="videos"]{display:none!important}' +
         '.rv-volver{border:0;background:rgba(138,180,255,.14);color:#cfe0ff;border-radius:999px;padding:7px 13px;margin:0 8px 0 0;font:600 12.5px/1 system-ui,sans-serif;cursor:pointer;white-space:nowrap}' +
+        '.rv-yt{display:flex;gap:12px;align-items:stretch;padding:12px;margin:10px 0;border:1px solid rgba(255,255,255,.12);border-radius:14px;background:rgba(255,255,255,.04);cursor:pointer}' +
+        '.rv-yt .rv-vt{flex:none;width:44%;max-width:210px}' +
+        '.rv-yt ~ .ds-empty{display:none}' +
+        '.rv-yt-t{display:flex;flex-direction:column;gap:8px;min-width:0;justify-content:center}' +
+        '.rv-yt-n{font:600 14.5px/1.3 system-ui,sans-serif;color:#e8ecff;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}' +
+        '.rv-yt-s{font:12px/1.2 system-ui,sans-serif;color:#7b86ad}' +
         '.rv-open{margin-left:auto;flex:none;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#cfd8ff;border-radius:999px;padding:5px 11px;font:600 11.5px/1 system-ui,sans-serif;cursor:pointer}' +
         '.rv-open:active{background:rgba(255,255,255,.16)}' +
         '.rv-imgs,.rv-vids{padding:14px 0 14px;border-bottom:1px solid rgba(255,255,255,.07)}' +
@@ -246,9 +252,42 @@
         moved.forEach(function (n) { padre.insertBefore(n, ref ? ref.nextSibling : padre.firstChild); ref = n; });
     }
 
+    // ── Enlace de YouTube pegado en la búsqueda: muestra el video (miniatura) y deja reproducirlo en el cuadrito flotante ──
+    function idYT(t) {
+        var m = String(t || '').trim().match(/^(?:https?:\/\/)?(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i);
+        return m ? m[1] : '';
+    }
+    function tarjetaEnlace(caja, q) {
+        var id = idYT(q);
+        var viejo = caja.querySelector('.rv-yt');
+        if (!id) { if (viejo) viejo.remove(); return; }
+        if (viejo && viejo.getAttribute('data-id') === id) return;
+        if (viejo) viejo.remove();
+        var url = 'https://www.youtube.com/watch?v=' + id, emb = 'https://www.youtube.com/embed/' + id;
+        var c = el('div', 'rv-yt'); c.setAttribute('data-rv-ins', '1'); c.setAttribute('data-id', id);
+        var t = el('div', 'rv-vt'), im = el('img'); im.alt = ''; im.referrerPolicy = 'no-referrer'; im.src = 'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg';
+        t.appendChild(im); t.appendChild(el('span', 'rv-play'));
+        var d = el('div', 'rv-yt-t'), nombre = el('div', 'rv-yt-n', 'Video de YouTube');
+        d.appendChild(nombre); d.appendChild(el('div', 'rv-yt-s', 'Toca para verlo aquí'));
+        var b = el('button', 'rv-open', 'Abrir YouTube'); b.type = 'button'; b.style.margin = '0'; b.style.alignSelf = 'flex-start';
+        b.onclick = function (ev) { ev.stopPropagation(); if (window.MiEnlace && window.MiEnlace.abrir) window.MiEnlace.abrir('https://www.youtube.com/'); };
+        d.appendChild(b);
+        c.appendChild(t); c.appendChild(d);
+        c.onclick = function () {
+            if (typeof window.openVideoPanel === 'function') window.openVideoPanel(emb, nombre.textContent, [{ embedUrl: emb, thumb: im.src, title: nombre.textContent }], 0);
+            else if (window.MiEnlace && window.MiEnlace.abrir) window.MiEnlace.abrir(url);
+        };
+        caja.insertBefore(c, caja.firstChild);
+        pedirTitulo(url).then(function (n) { if (n) nombre.textContent = n; });
+    }
+    function pedirTitulo(url) {
+        return fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent(url)).then(function (r) { return r.json(); }).then(function (j) { return String((j && j.title) || '').slice(0, 140); }).catch(function () { return ''; });
+    }
+
     // ── Procesa un contenedor cuando la app termina de pintar ──
     function procesar(caja) {
         if (caja.querySelector('.ds-loading')) return;
+        try { tarjetaEnlace(caja, consulta(caja.id)); } catch (e) { /* nada */ }
         var items = caja.querySelectorAll('.ds-res-item:not([data-rv-ins])');
         if (!items.length) return;
         var q = consulta(caja.id), sig = q + '|' + items.length + '|' + Array.prototype.map.call(items, function (n) { return clave(n.getAttribute('data-url') || ''); }).sort().join(',').length;
