@@ -25,10 +25,11 @@
         '.rv-hd{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 10px}' +
         '.rv-h{font:700 13px/1 system-ui,sans-serif;color:#e8ecff;letter-spacing:.2px}' +
         '.rv-mas{border:0;background:none;color:#8ab4ff;font:12px/1 system-ui,sans-serif;padding:6px 0 6px 10px;cursor:pointer}' +
-        '.rv-gi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}' +
-        '.rv-img{width:100%;aspect-ratio:1/1;border-radius:10px;object-fit:cover;background:#1b2036;cursor:pointer;display:block}' +
-        '.rv-gv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}' +
-        '.rv-vid{display:flex;flex-direction:column;gap:5px;cursor:pointer;min-width:0}' +
+        '.rv-gi{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;-webkit-overflow-scrolling:touch;margin:0 -2px;padding:0 2px 2px}' +
+        '.rv-gi::-webkit-scrollbar,.rv-gv::-webkit-scrollbar{display:none}' +
+        '.rv-img{flex:none;width:34%;max-width:150px;min-width:104px;aspect-ratio:1/1;border-radius:12px;object-fit:cover;background:#1b2036;cursor:pointer;display:block;scroll-snap-align:start}' +
+        '.rv-gv{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;-webkit-overflow-scrolling:touch;margin:0 -2px;padding:0 2px 2px}' +
+        '.rv-vid{flex:none;width:62%;max-width:250px;min-width:190px;display:flex;flex-direction:column;gap:5px;cursor:pointer;scroll-snap-align:start}' +
         '.rv-vt{position:relative;aspect-ratio:16/9;border-radius:10px;background:#1b2036;overflow:hidden}' +
         '.rv-vt img{width:100%;height:100%;object-fit:cover;display:block}' +
         '.rv-play{position:absolute;right:8px;bottom:8px;width:26px;height:26px;border-radius:50%;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center}' +
@@ -124,7 +125,7 @@
         var intento = function (n) {
             imagenesApp(q).then(function (l0) { return l0.length >= 2 ? l0 : imagenesServidor(q).then(function (m) { return m.length > l0.length ? m : l0; }); }).then(function (lista) {
                 lista = (lista || []).map(function (x) { return x && { thumb: x.thumb || x.full || x.url, full: x.full || x.url || x.thumb, page: x.page || '', title: x.title || '' }; })
-                    .filter(function (x) { return x && x.thumb && /^https?:/i.test(x.thumb) && !adulto(x.full) && !adulto(x.page); }).slice(0, 8);
+                    .filter(function (x) { return x && x.thumb && /^https?:/i.test(x.thumb) && !adulto(x.full) && !adulto(x.page); }).slice(0, 12);
                 if (lista.length < 2) { if (n < 2) setTimeout(function () { intento(n + 1); }, 2500); return; }
                 if (!caja.isConnected || caja.querySelector('.rv-imgs') || consulta(caja.id) !== q) return;
                 var items = caja.querySelectorAll('.ds-res-item:not([data-rv-ins])');
@@ -132,12 +133,12 @@
                 var box = el('div', 'rv-imgs'); box.setAttribute('data-rv-ins', '1');
                 box.appendChild(cabecera('Imágenes', 'imagenes'));
                 var g = el('div', 'rv-gi');
-                lista.slice(0, lista.length >= 8 ? 8 : 4).forEach(function (x) {
+                lista.forEach(function (x) {
                     var im = el('img', 'rv-img'); im.alt = x.title; im.loading = 'lazy'; im.referrerPolicy = 'no-referrer'; im.src = x.thumb;
                     im.onerror = function () { im.remove(); };
                     im.onclick = function () {
-                        if (window.MiFlotante && window.MiFlotante.abrir({ tipo: 'img', url: x.full, titulo: x.title || q })) return;
-                        if (typeof window.dsAbrirVisor === 'function') { try { window.dsAbrirVisor(lista, lista.indexOf(x)); } catch (e) { /* nada */ } }
+                        if (typeof window.dsAbrirVisor === 'function') { try { window.dsAbrirVisor(lista, lista.indexOf(x)); return; } catch (e) { /* sigue */ } }
+                        if (window.MiFlotante) window.MiFlotante.abrir({ tipo: 'img', url: x.full, titulo: x.title || q });
                     };
                     g.appendChild(im);
                 });
@@ -149,11 +150,11 @@
     function filaVideos(q, caja, pos) {
         var seguro = typeof window.dsSafeUrl === 'function' ? window.dsSafeUrl : function (u) { return /^https:/i.test(u || '') ? u : ''; };
         var intento = function (n) {
-            videosApp(q).then(function (l0) { return l0.length >= 2 ? l0 : videosServidor(q).then(function (m) { return m.length > l0.length ? m : l0; }); }).then(function (lista) {
+            videosServidor(q).then(function (m) { return m.length >= 2 ? m : videosApp(q).then(function (l0) { return l0.length > m.length ? l0 : m; }); }).then(function (lista) {
                 lista = (lista || []).filter(function (v) {
                     var bloq = false; try { bloq = typeof window.dsVidBloqueado === 'function' && window.dsVidBloqueado(v && v.embedUrl); } catch (e) { bloq = true; }
                     return v && !bloq && seguro(v.embedUrl) && seguro(v.thumb) && !adulto(v.embedUrl) && !adulto(v.title || '');
-                }).slice(0, 4);
+                }).slice(0, 8);
                 if (lista.length < 2) { if (n < 2) setTimeout(function () { intento(n + 1); }, 3000); return; }
                 if (!caja.isConnected || caja.querySelector('.rv-vids') || consulta(caja.id) !== q) return;
                 var items = caja.querySelectorAll('.ds-res-item:not([data-rv-ins])');
@@ -203,9 +204,32 @@
             var k = clave(o.url), ya = Array.prototype.some.call(caja.querySelectorAll('.ds-res-item'), function (n) { return clave(n.getAttribute('data-url') || '') === k; });
             if (ya) return;
             var primero = caja.querySelector('.ds-res-item');
-            var it = nuevoItem(o.url, o.titulo || partes(o.url).host, o.resumen || '');
+            var it = nuevoItem(o.url, o.titulo || partes(o.url).host, o.resumen || ''); it.__oficial = true;
             if (primero) primero.parentNode.insertBefore(it, primero); else caja.appendChild(it);
         }).catch(function () { clearTimeout(tm); });
+    }
+
+    // ── Fuentes serias primero: sube sitios confiables y baja Wikipedia / foros ──
+    var CONFIABLE = /(\.(gov|edu|mil)(\.[a-z]{2})?$)|(^|\.)(who\.int|un\.org|nasa\.gov|nih\.gov|cdc\.gov|europa\.eu|bbc\.(com|co\.uk)|reuters\.com|apnews\.com|bloomberg\.com|nytimes\.com|washingtonpost\.com|theguardian\.com|elpais\.com|dw\.com|cnn\.com|nature\.com|science\.org|britannica\.com|nationalgeographic\.com|mayoclinic\.org|clinicbarcelona\.org|investopedia\.com|developer\.mozilla\.org|docs\.python\.org|developer\.android\.com|learn\.microsoft\.com|cloud\.google\.com|aws\.amazon\.com|react\.dev|nodejs\.org)$/i;
+    var BAJAR = /(^|\.)(wikipedia\.org|wikimedia\.org|wikiwand\.com|news\.ycombinator\.com|npmjs\.com|reddit\.com|quora\.com|pinterest\.[a-z.]+)$/i;
+    var TECNICA = /\b(c[oó]digo|code|error|api|npm|javascript|python|java|css|html|react|node|git|github|linux|docker|sql|programar|programaci[oó]n|bug|stack)\b/i;
+    function puntaje(item, q) {
+        var h = partes(item.getAttribute('data-url') || '').host, p = 0;
+        if (item.__oficial) p += 100;
+        if (CONFIABLE.test(h)) p += 30;
+        if (BAJAR.test(h)) p -= 25;
+        if (/(^|\.)(stackoverflow\.com|github\.com|developer\.mozilla\.org)$/i.test(h) && TECNICA.test(q)) p += 35;
+        return p;
+    }
+    function ordenar(caja, q) {
+        var items = Array.prototype.slice.call(caja.querySelectorAll('.ds-res-item:not([data-rv-ins-x])'));
+        if (items.length < 3) return;
+        var con = items.map(function (n, i) { return { n: n, i: i, p: puntaje(n, q) }; });
+        con.sort(function (a, b) { return b.p - a.p || a.i - b.i; });
+        var padre = items[0].parentNode, ref = items[0].previousSibling;
+        var moved = con.map(function (x) { return x.n; });
+        if (moved.every(function (n, i) { return n === items[i]; })) return;
+        moved.forEach(function (n) { padre.insertBefore(n, ref ? ref.nextSibling : padre.firstChild); ref = n; });
     }
 
     // ── Procesa un contenedor cuando la app termina de pintar ──
@@ -213,13 +237,13 @@
         if (caja.querySelector('.ds-loading')) return;
         var items = caja.querySelectorAll('.ds-res-item:not([data-rv-ins])');
         if (!items.length) return;
-        var q = consulta(caja.id), sig = q + '|' + items.length + '|' + (items[0].getAttribute('data-url') || '');
+        var q = consulta(caja.id), sig = q + '|' + items.length + '|' + Array.prototype.map.call(items, function (n) { return clave(n.getAttribute('data-url') || ''); }).sort().join(',').length;
         if (caja.__rvSig === sig) { Array.prototype.forEach.call(caja.querySelectorAll('.ds-res-item'), pintar); return; }
         caja.__rvSig = sig;
         caja.classList.add('rv-lista');
         Array.prototype.forEach.call(caja.querySelectorAll('[data-rv-ins]'), function (n) { n.remove(); });
         Array.prototype.forEach.call(caja.querySelectorAll('.ds-res-item'), pintar);
-        var lista = caja.querySelectorAll('.ds-res-item');
+        if (q) ordenar(caja, q);
         if (q) {
             filaImagenes(q, caja, 2);
             filaVideos(q, caja, 5);
