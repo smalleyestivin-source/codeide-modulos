@@ -21,6 +21,8 @@
         '.rv-path{font:12px/1.2 system-ui,sans-serif;color:#6f7aa3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}' +
         '.rv-title{font:600 17px/1.3 system-ui,sans-serif;color:#8ab4ff;margin:0 0 4px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}' +
         '.rv-desc{font:13.5px/1.45 system-ui,sans-serif;color:#b9c1e0;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}' +
+        '.rv-open{margin-left:auto;flex:none;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#cfd8ff;border-radius:999px;padding:5px 11px;font:600 11.5px/1 system-ui,sans-serif;cursor:pointer}' +
+        '.rv-open:active{background:rgba(255,255,255,.16)}' +
         '.rv-imgs,.rv-vids{padding:14px 0 14px;border-bottom:1px solid rgba(255,255,255,.07)}' +
         '.rv-hd{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 10px}' +
         '.rv-h{font:700 13px/1 system-ui,sans-serif;color:#e8ecff;letter-spacing:.2px}' +
@@ -76,6 +78,16 @@
         fav.onerror = function () { fav.style.visibility = 'hidden'; };
         top.appendChild(fav); top.appendChild(el('span', 'rv-host', p.host));
         if (p.ruta && p.ruta !== '/') top.appendChild(el('span', 'rv-path', '› ' + decodeURIComponent(p.ruta.slice(0, 60)).replace(/\//g, ' › ').replace(/^ › /, '')));
+        if (p.host) {
+            var ab = el('button', 'rv-open', 'Abrir sitio'); ab.type = 'button'; ab.title = 'Abrir ' + p.host + ' dentro de la app';
+            ab.onclick = function (ev) {
+                ev.stopPropagation(); ev.preventDefault();
+                var raiz = 'https://' + p.host + '/';
+                if (window.MiEnlace && window.MiEnlace.abrir) window.MiEnlace.abrir(raiz);
+                else if (typeof window.openDevHubBrowser === 'function') window.openDevHubBrowser(raiz);
+            };
+            top.appendChild(ab);
+        }
         item.appendChild(top);
         item.appendChild(el('div', 'rv-title', titulo));
         if (desc) item.appendChild(el('div', 'rv-desc', desc));
