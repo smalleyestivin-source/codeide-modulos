@@ -122,7 +122,7 @@
     function imagenesApp(q) { return typeof window.dsImagenesSinServidor === 'function' ? Promise.resolve(window.dsImagenesSinServidor(q)).catch(function () { return []; }) : Promise.resolve([]); }
     function imagenesServidor(q) {
         return pedir('/api/buscar-imagenes?q=' + encodeURIComponent(q)).then(function (j) {
-            return ((j && j.resultados) || []).map(function (x) { return { thumb: x.url, full: x.url, page: x.fuente || '', title: x.autor || '' }; });
+            return relevancia(q, ((j && j.resultados) || []).map(function (x) { return { thumb: x.url, full: x.url, page: x.fuente || '', title: x.titulo || x.autor || '' }; }));
         }).catch(function () { return []; });
     }
     function videosApp(q) { return typeof window.dsVideosSinServidor === 'function' ? Promise.resolve(window.dsVideosSinServidor(q)).catch(function () { return []; }) : Promise.resolve([]); }
@@ -361,5 +361,35 @@
         });
     }, 600);
 
-    window.CideResultados = { procesar: procesar };
+
+    // ── Relevancia de imágenes: lo que menciona lo buscado va primero; si hay suficientes, se descarta lo que no lo menciona ──
+    var VACIAS = /^(de|la|el|los|las|un|una|unos|unas|y|o|en|con|por|para|del|al|the|of|and|a|to|in|on|for)$/;
+    function norm(t) { t = String(t || '').toLowerCase(); try { t = t.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (e) { /* nada */ } return t; }
+    function relevancia(q, lista) {
+        var tk = norm(q).split(/[^a-z0-9]+/).filter(function (w) { return w.length >= 3 && !VACIAS.test(w); });
+        if (!tk.length || !Array.isArray(lista) || lista.length < 2) return lista;
+        var pts = lista.map(function (x, i) {
+            var tt = norm((x.title || '') + ' ' + (x.txt || '')), pg = norm((x.page || '') + ' ' + (x.full || '')), p = 0;
+            tk.forEach(function (w) { if (tt.indexOf(w) >= 0) p += 2; else if (pg.indexOf(w) >= 0) p += 1; });
+            return { x: x, p: p, i: i };
+        });
+        var buenas = pts.filter(function (o) { return o.p > 0; }).length;
+        pts.sort(function (a, b) { return b.p - a.p || a.i - b.i; });
+        if (buenas >= 6) pts = pts.filter(function (o) { return o.p > 0; });
+        return pts.map(function (o) { return o.x; });
+    }
+    function envolverRel() {
+        var o = window.dsImgRel;
+        if (typeof o !== 'function') return false;
+        if (o.__rv) return true;
+        window.dsImgRel = function (q, lista) {
+            var r = o.apply(this, arguments);
+            return Promise.resolve(r).then(function (l) { try { return relevancia(q, l); } catch (e) { return l; } });
+        };
+        window.dsImgRel.__rv = true; return true;
+    }
+    var w3 = setInterval(function () { if (envolverRel()) clearInterval(w3); }, 400);
+    setTimeout(function () { clearInterval(w3); }, 120000);
+
+    window.CideResultados = { procesar: procesar, relevancia: relevancia };
 })();
